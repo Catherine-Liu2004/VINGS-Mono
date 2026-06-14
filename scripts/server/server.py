@@ -176,38 +176,57 @@ class WebsocketServer:
                 message = json.loads(message)
                 pic_base64 = message["image"]
                 pic = base64.b64decode(pic_base64)
-                image = Image.open(io.BytesIO(pic))
-                exif_data = image._getexif()
+
+                # --- Timestamp resolution (priority order) ---
+                # 1. Use timestamp fields sent by Flutter app (milliseconds since epoch)
+                # 2. Fallback to EXIF timestamp embedded in JPEG
+                # 3. Final fallback: use current time
                 timestamp = 0
-                datetime_original = None
-                subsec_time_original = None
-                subsec_seconds = None
-                if exif_data:
-                    for tag, value in exif_data.items():
-                        tag_name = TAGS.get(tag, tag)
-                        if tag_name == "DateTimeOriginal":
-                            datetime_original = value
-                            print("datetime", datetime_original)
-                        # 查找亚秒部分
-                        elif tag_name == "SubsecTimeOriginal":
-                            subsec_time_original = value
-                            print("subsec", subsec_time_original)
-                if datetime_original:
-                    datetime_obj = datetime.strptime(datetime_original, "%Y:%m:%d %H:%M:%S")
+                subsec_seconds = "0"
 
-                    timestamp = int(time.mktime(datetime_obj.timetuple()))
+                if "timestamp1" in message:
+                    # Flutter app sends milliseconds since epoch; convert to seconds
+                    timestamp = message["timestamp1"] / 1000.0
+                elif "timestamp2" in message:
+                    timestamp = message["timestamp2"] / 1000.0
+                else:
+                    # Fallback: parse EXIF from JPEG
+                    try:
+                        image_pil = Image.open(io.BytesIO(pic))
+                        exif_data = image_pil._getexif()
+                        datetime_original = None
+                        subsec_time_original = None
+                        if exif_data:
+                            for tag, value in exif_data.items():
+                                tag_name = TAGS.get(tag, tag)
+                                if tag_name == "DateTimeOriginal":
+                                    datetime_original = value
+                                    print("datetime", datetime_original)
+                                elif tag_name == "SubsecTimeOriginal":
+                                    subsec_time_original = value
+                                    print("subsec", subsec_time_original)
+                        if datetime_original:
+                            datetime_obj = datetime.strptime(datetime_original, "%Y:%m:%d %H:%M:%S")
+                            timestamp = int(time.mktime(datetime_obj.timetuple()))
+                            if subsec_time_original:
+                                subsec_seconds = str(subsec_time_original)
+                        else:
+                            # No EXIF either: use current time as last resort
+                            timestamp = time.time()
+                    except Exception as e:
+                        print(f"[server] EXIF parse error: {e}, using current time")
+                        timestamp = time.time()
 
-                    if subsec_time_original:
-                        subsec_seconds = str(subsec_time_original)
                 if(self.server2tracker_queue):
                     if(self.server2tracker_queue.qsize()<2):
                         nparr = np.frombuffer(pic, np.uint8)
                         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+                        print(f"[server] Received image shape: {img.shape}, timestamp: {timestamp:.3f}")
                         self.server2tracker_queue.put({'rgb':img,'timestamp':str(timestamp)+subsec_seconds})
                         print("put data to server2tracker_queue")
                     else:
                         print("server2tracker_queue full")
-                if self.save:         
+                if self.save:
                     with open(
                         os.path.join(self.save_dir,'pic', str(timestamp) + ".png"),
                         "wb",

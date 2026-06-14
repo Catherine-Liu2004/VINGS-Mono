@@ -1220,7 +1220,6 @@
             
 #             self.depths_cov[kx] = z_cov / self.disps[kx]**4
 #     # -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -import gtsam_compat
-import gtsam_compat
 import numpy as np
 import torch
 import lietorch
@@ -2063,16 +2062,15 @@ class DepthVideo:
                                 
                             for i in range(6): H[i,i] += 0.00025  # for stability
 
-                                # Hg,vg = BA2GTSAM(H,v,self.Tbc)
-                                Hgg = gtsam_compat.BA2GTSAM(H, v, self.Tbc)
-                                Hg = Hgg[0:(t1-t0)*6, 0:(t1-t0)*6]
-                                vg = Hgg[0:(t1-t0)*6]
-                                vis_factor = CustomHessianFactor(marg_result, Hg, vg)
-                                        
-                                graph.push_back(vis_factor)
+                            # Hg,vg = BA2GTSAM(H,v,self.Tbc)
+                            Hgg = gtsam_compat.BA2GTSAM(H, v, self.Tbc)
+                            Hg = Hgg[0:(t1-t0)*6, 0:(t1-t0)*6]
+                            vg = Hgg[0:(t1-t0)*6]
+                            vis_factor = CustomHessianFactor(marg_result, Hg, vg)
+                            graph.push_back(vis_factor)
 
-                                    for i in range(self.last_t0,marg_t1):
-                                        if i < t0:
+                            for i in range(self.last_t0,marg_t1):
+                                if i < t0:
                                                 if X(i) not in marg_paras:
                                                     marg_paras.append(X(i))
                                 
@@ -2130,11 +2128,11 @@ class DepthVideo:
                 params = gtsam.LevenbergMarquardtParams()#;params.setMaxIterations(1)
                 
                 # prior factor
-                    keys = self.prior_factor_map.keys()
-                    for i in sorted(keys):
-                    if i >= t0 and i < t1:
-                        for iii in range(len(self.prior_factor_map[i])):
-                            self.cur_graph.push_back(self.prior_factor_map[i][iii])
+                keys = self.prior_factor_map.keys()
+                for i in sorted(keys):
+                        if i >= t0 and i < t1:
+                            for iii in range(len(self.prior_factor_map[i])):
+                                self.cur_graph.push_back(self.prior_factor_map[i][iii])
                 
                 # marginalization factor
                 if self.marg_factor is not None:
@@ -2252,7 +2250,7 @@ class DepthVideo:
                 # =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
                 
                 self.last_t0 = min(ii.min().item(), jj.min().item())
-                    self.last_t1 = t1
+                self.last_t1 = t1
                 
                 self.disps.clamp_(0.001)
             
@@ -2365,7 +2363,7 @@ class DepthVideo:
                 # =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =
                 
                 self.last_t0 = min(ii.min().item(), jj.min().item())
-                    self.last_t1 = t1
+                self.last_t1 = t1
                 
                 compute_covariances = True
                 if compute_covariances:
@@ -2443,5 +2441,8 @@ class DepthVideo:
             
             self.depths_cov[kx] = z_cov / self.disps[kx]**4
     # -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -
-gtsam_compat.BA2GTSAM = BA2GTSAM
+
+# Import gtsam_compat AFTER BA2GTSAM and CustomHessianFactor are defined above,
+# so that gtsam_compat.apply_patches() can successfully import them from this module.
+from frontend import gtsam_compat
 

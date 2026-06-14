@@ -144,7 +144,12 @@ if __name__ == '__main__':
     server2tracker_queue = mp.Queue()
     mapper2server_queue  = mp.Queue()
     
-    websocketServer  = WebsocketServer(server2tracker_queue = server2tracker_queue,mapper2server_queue=mapper2server_queue)
+    # Port 6006 matches AutoDL's default SSH tunnel port mapping.
+    # AutoDL custom service: ssh -CNg -L 6006:127.0.0.1:6006 root@<host> -p <port>
+    # The -g flag binds 6006 to 0.0.0.0 on the Mac, so the phone (same WiFi)
+    # can connect to ws://<MAC_LAN_IP>:6006
+    server_port = config.get('server', {}).get('port', 6006)
+    websocketServer  = WebsocketServer(port=server_port, server2tracker_queue = server2tracker_queue,mapper2server_queue=mapper2server_queue)
     
     processes = []    
     for rank in range(2):
